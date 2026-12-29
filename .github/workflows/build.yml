@@ -1,0 +1,20 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and package
+        run: |
+          APP=Payload/WebStudio.app
+          mkdir -p $APP
+          xcrun -sdk iphoneos swiftc -target arm64-apple-ios15.0 -O app/main.swift -o $APP/WebStudio
+          cp app/Info.plist app/index.html app/*.png $APP/
+          zip -r WebStudio.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebStudio-IPA
+          path: WebStudio.ipa
