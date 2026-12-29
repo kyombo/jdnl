@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+:root{--a:#047857;--bg:#f9fafb;--t:#111827;--m:#4b5563;--l:#e2e8f0;--n:#1c2022}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px -apple-system,sans-serif}
+header{background:var(--n);color:#fff;padding:16px;position:sticky;top:0;display:flex;gap:12px;align-items:center}header b{flex:1;font-size:19px}
+main{padding:14px}button{font:600 15px -apple-system;background:var(--a);color:#fff;border:0;border-radius:8px;padding:11px 14px;margin:3px}
+button.q{background:#fff;color:var(--t);border:1px solid var(--l)}button.d{background:#dc2626}
+input,textarea,select{width:100%;font:16px -apple-system;padding:11px;border:1px solid var(--l);border-radius:8px;margin:4px 0 12px;background:#fff;color:#111}
+label{font-size:13px;color:var(--m)}.row{background:#fff;border:1px solid var(--l);border-radius:10px;padding:13px;margin-bottom:9px}.row.on{border:2px solid var(--a)}
+.tabs{display:flex;overflow:auto}iframe{width:100%;height:78vh;border:1px solid var(--l);background:#fff}
+#login{min-height:100vh;background:#101214;color:#fff;padding:40px 26px;text-align:center;transition:background .4s}
+#login.lit{background:radial-gradient(circle at 50% 14%,#8a6a2a,#17150f 60%)}
+.lamp{width:130px;height:62px;margin:auto;border-radius:70px 70px 8px 8px;background:#555}.lit .lamp{background:#ffd27a;box-shadow:0 20px 60px #ffd27a}
+.cord{width:2px;height:54px;background:#c9a227;margin:auto}.knob{background:#c9a227;border-radius:20px;padding:7px 14px}
+#card{display:none;text-align:left;margin-top:24px}.lit #card{display:block}#card label{color:#ddd}
+</style><div id="app"></div>
+<script>
+const $=id=>document.getElementById(id),app=$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let db={user:'admin',pass:'',sites:[]};
+try{if(window.SAVED)db=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(SAVED),c=>c.charCodeAt(0))))}catch(e){}
+const save=()=>window.webkit?.messageHandlers.save.postMessage(JSON.stringify(db));
+const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+let cur=0,tries=0,lock=0;
+const S=()=>db.sites[cur];
+const page=(title,body,back)=>{app.innerHTML=`<header>${back?`<button onclick="${back}">Back</button>`:''}<b>${title}</b></header><main>${body}</main>`;scrollTo(0,0)};
+const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
+function login(){app.innerHTML=`<div id="login"><div class="lamp"></div><div class="cord"></div><button class="knob" onclick="$('login').classList.toggle('lit')">Pull the cord</button><h1>Web Studio</h1><div id="card"><label>Username</label><input id="u" autocapitalize="off"><label>Password</label><input id="p" type="password">${btn('Sign in','signIn()')}</div></div>`}
+async function signIn(){if(Date.now()<lock)return alert('Locked. Try again in 30 seconds.');
+const ok=$('u').value==db.user&&(db.pass?await hash($('p').value)==db.pass:$('p').value=='admin123');
+if(ok){tries=0;return home()}if(++tries>=5){lock=Date.now()+30000;tries=0}alert('Wrong username or password.')}
+function home(q=''){page('Websites',`<input id="q" placeholder="Search" value="${esc(q)}" oninput="list()"><p>${db.sites.length} websites</p><div id="list"></div>${btn('New','edit(true)')}${btn('Settings','settings()','q')}${btn('Log out','login()','q')}`);list()}
+function list(){const q=$('q').value.toLowerCase();$('list').innerHTML=db.sites.map((s,i)=>s.name.toLowerCase().includes(q)?`<div class="row" onclick="menu(${i})"><b>${esc(s.name)}</b><br><label>${esc(s.template)} ${esc(s.domain)}</label></div>`:'').join('')||'No websites yet. Tap New to make one.'}
+function menu(i){cur=i;page(esc(S().name),[['Edit','edit()'],['Products',"items('products')"],['Sections',"items('sections')"],['Pages',"items('pages')"],['Preview','preview()'],['Generate and share','share()']].map(x=>`<div>${btn(x[0],x[1])}</div>`).join('')+btn('Delete','del()','d'),'home()')}
+function del(){if(confirm('Delete this website?')){db.sites.splice(cur,1);save();home()}}
+const TABS={General:['name','domain','title','description','template','theme','content'],'Contact and Shop':['tagline','phone','whatsapp','email','location','hours','currency'],'Look and Sections':['est_year','brand_line','hero_image','story_image','story_heading']};
+const OPT={template:['Simple','Shop','Restaurant','Portfolio','Business','Real Estate','Editorial'],theme:['Blue','Green','Orange','Dark','Rose','Purple','Gold','Navy']};
+const COL={Blue:'#2563eb',Green:'#047857',Orange:'#d4541e',Dark:'#111827',Rose:'#e11d48',Purple:'#7c3aed',Gold:'#a16207',Navy:'#1e3a8a'};
+let draft,isNew;
+function field(k){const v=draft[k]||'',n=k.replace('_',' '),l=`<label>${n[0].toUpperCase()+n.slice(1)}</label>`;
+if(OPT[k])return l+`<select onchange="draft.${k}=this.value">${OPT[k].map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select>`;
+if(k.includes('image'))return l+`${v?`<img src="${v}" width="90"><br>`:''}<input type="file" accept="image/*" onchange="pick(this,'${k}')">`;
+if(k=='content'||k=='details')return l+`<textarea rows="5" oninput="draft.${k}=this.value">${esc(v)}</textarea>`;
+return l+`<input value="${esc(v)}" oninput="draft.${k}=this.value">`}
+function pick(el,k){const i=new Image();i.onload=()=>{const c=document.createElement('canvas'),r=Math.min(1,900/i.width);c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);draft[k]=c.toDataURL('image/jpeg',.75);redraw()};i.src=URL.createObjectURL(el.files[0])}
+let redraw;
+function edit(n){isNew=n;draft=n?{name:'',template:'Shop',theme:'Green',currency:'UGX',products:[],sections:[],pages:[]}:{...S()};tab('General')}
+function tab(t){redraw=()=>tab(t);page(isNew?'New website':'Edit website',`<div class="tabs">${Object.keys(TABS).map(x=>btn(x,`tab('${x}')`,x==t?'':'q')).join('')}</div>`+TABS[t].map(field).join('')+btn('Save','keep()'),isNew?'home()':`menu(${cur})`)}
+function keep(){if(!draft.name?.trim())return alert('Enter a website name.');if(isNew){db.sites.push(draft);cur=db.sites.length-1}else db.sites[cur]=draft;save();menu(cur)}
+const F={products:['name','category','price','badge','image'],sections:['name','details','image'],pages:['name','content']};
+function items(k){page(k[0].toUpperCase()+k.slice(1),S()[k].map((x,i)=>`<div class="row" onclick="item('${k}',${i})"><b>${esc(x.name)}</b> ${esc(x.price)}</div>`).join('')+btn('Add',`item('${k}',-1)`),`menu(${cur})`)}
+function item(k,i){draft=i<0?{}:{...S()[k][i]};redraw=()=>show();const show=()=>page(i<0?'Add':'Edit',F[k].map(field).join('')+btn('Save',`put('${k}',${i})`)+(i<0?'':btn('Delete',`drop('${k}',${i})`,'d')),`items('${k}')`);show()}
+function put(k,i){if(!draft.name?.trim())return alert('Enter a name.');i<0?S()[k].push(draft):S()[k][i]=draft;save();items(k)}
+function drop(k,i){if(confirm('Delete this item?')){S()[k].splice(i,1);save();items(k)}}
+function build(s){const c=COL[s.theme]||COL.Green,wa=String(s.whatsapp||'').replace(/\D/g,''),img=v=>v?`<img src="${v}">`:'';
+const text=t=>esc(t).split('\n').map(x=>x.startsWith('# ')?`<h2>${x.slice(2)}</h2>`:x?`<p>${x}</p>`:'').join('');
+return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(s.title||s.name)}</title><meta name="description" content="${esc(s.description)}"><style>body{margin:0;font-family:sans-serif;line-height:1.5}header{background:${c};color:#fff;padding:44px 20px}section{padding:20px}img{max-width:100%;border-radius:10px}h2{color:${c}}a{color:${c}}</style>
+<header><small>${esc(s.brand_line)} ${esc(s.est_year)}</small><h1>${esc(s.name)}</h1><p>${esc(s.tagline||s.description)}</p></header><section>${img(s.hero_image)}${text(s.content)}${s.story_heading?`<h2>${esc(s.story_heading)}</h2>`:''}${img(s.story_image)}</section>
+<section>${s.products.map(p=>`<div>${img(p.image)}<h3>${esc(p.name)}</h3><p>${esc(p.category)} ${esc(p.badge)} ${p.price?esc(s.currency+' '+p.price):''}</p>${wa?`<a href="https://wa.me/${wa}?text=${encodeURIComponent('I want to order '+p.name)}">Order on WhatsApp</a>`:''}</div>`).join('')}</section>
+${s.sections.map(x=>`<section><h2>${esc(x.name)}</h2>${img(x.image)}${text(x.details)}</section>`).join('')}${s.pages.map(x=>`<section><h2>${esc(x.name)}</h2>${text(x.content)}</section>`).join('')}
+<section>${['phone','email','location','hours'].map(k=>s[k]?`<p>${esc(s[k])}</p>`:'').join('')}</section>`}
+function preview(){page('Preview','<iframe id="f" sandbox></iframe>',`menu(${cur})`);$('f').srcdoc=build(S())}
+function share(){window.webkit?.messageHandlers.share.postMessage(build(S()))}
+function settings(){page('Change password',`<label>Username</label><input id="u" value="${esc(db.user)}"><label>New password</label><input id="p" type="password">${btn('Save','setPass()')}`,'home()')}
+async function setPass(){if($('p').value.length<8)return alert('Use 8 or more characters.');db.user=$('u').value.trim()||'admin';db.pass=await hash($('p').value);save();alert('Password saved.');home()}
+login();
+</script>
